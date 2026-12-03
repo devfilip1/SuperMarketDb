@@ -33,7 +33,14 @@ def main():
         password=os.getenv("PGPASSWORD", "postgres"),
         dbname=os.getenv("PGDATABASE", "supermercado"),
     )
+    con.autocommit = True
     cur = con.cursor()
+    # Atualiza as estatisticas das tabelas: logo depois de uma carga, o PostgreSQL
+    # ainda nao as tem e escolhe planos piores, o que distorce a comparacao.
+    for esquema in ("public", "dw", "dw_floco"):
+        cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = %s", (esquema,))
+        for (tabela,) in cur.fetchall():
+            cur.execute(f'ANALYZE "{esquema}"."{tabela}"')
     resultados = {}
     print(f"{'Modelo':<34} {'junções':>7} {'mediana (ms)':>13} {'mín (ms)':>9} {'máx (ms)':>9} {'planej. (ms)':>12}")
     for nome, sql in ler_consultas():
